@@ -54,15 +54,11 @@ The `Config` account also acts as the mint authority for the rewards token, whic
 
 ### `create_collection`
 
-Creates a new Metaplex Core collection. The update authority is a PDA derived from the collection key, so the program is the sole authority over NFTs in the collection.
+Creates a new Metaplex Core collection and initializes its staking configuration in the same instruction — the `Config` account and the rewards token mint are created alongside the collection, so configuration can never be front-run or set by anyone but the creator. The update authority is a PDA derived from the collection key, so the program is the sole authority over NFTs in the collection.
 
 ### `mint_nft`
 
 Mints a new Core NFT into the collection. The update authority is the collection, ensuring the program can manage plugins.
-
-### `initialize_config`
-
-Sets up the staking configuration for a collection. Initializes the `Config` account and the rewards token mint. Only needs to be called once per collection.
 
 ### `stake`
 

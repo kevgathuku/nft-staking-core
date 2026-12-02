@@ -102,19 +102,30 @@ pub fn send(
     svm.send_transaction(tx)
 }
 
-pub fn create_collection_ix(acc: &Accounts, name: &str, uri: &str) -> Instruction {
+pub fn create_collection_ix(
+    acc: &Accounts,
+    name: &str,
+    uri: &str,
+    points_per_day: u32,
+    freeze_days: u8,
+) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::CreateCollection {
             name: name.to_string(),
             uri: uri.to_string(),
+            points_per_stake: points_per_day,
+            freeze_period: freeze_days,
         }
         .data(),
         program_accounts::CreateCollection {
             payer: acc.payer.pubkey(),
             collection: acc.collection.pubkey(),
             update_authority: acc.update_authority,
+            config: acc.config,
+            rewards_mint: acc.rewards_mint,
             system_program: system_program::ID,
+            token_program: TOKEN_PROGRAM_ID,
             mpl_core_program: MPL_CORE_ID,
         }
         .to_account_metas(None),
@@ -136,27 +147,6 @@ pub fn mint_nft_ix(acc: &Accounts, name: &str, uri: &str) -> Instruction {
             update_authority: acc.update_authority,
             system_program: system_program::ID,
             mpl_core_program: MPL_CORE_ID,
-        }
-        .to_account_metas(None),
-    )
-}
-
-pub fn init_config_ix(acc: &Accounts, points_per_day: u32, freeze_days: u8) -> Instruction {
-    Instruction::new_with_bytes(
-        PROGRAM_ID,
-        &program_ix::InitializeConfig {
-            points_per_stake: points_per_day,
-            freeze_period: freeze_days,
-        }
-        .data(),
-        program_accounts::InitConfig {
-            admin: acc.payer.pubkey(),
-            collection: acc.collection.pubkey(),
-            update_authority: acc.update_authority,
-            config: acc.config,
-            rewards_mint: acc.rewards_mint,
-            system_program: system_program::ID,
-            token_program: TOKEN_PROGRAM_ID,
         }
         .to_account_metas(None),
     )
@@ -242,16 +232,20 @@ pub fn burn_ix(acc: &Accounts) -> Instruction {
     )
 }
 
-// Setup plus create-collection plus mint plus init-config: the prelude for
-// any test that acts on a live collection.
+// Setup plus create-collection (which also initializes the config) plus mint:
+// the prelude for any test that acts on a live collection.
 pub fn setup_initialized() -> Fixture {
     let mut f = setup();
-    let ix = create_collection_ix(&f.acc, "Test Collection", "https://example.com/collection");
+    let ix = create_collection_ix(
+        &f.acc,
+        "Test Collection",
+        "https://example.com/collection",
+        POINTS_PER_DAY,
+        FREEZE_DAYS,
+    );
     send(&mut f.svm, &[&f.acc.payer, &f.acc.collection], ix).expect("create should succeed");
     let ix = mint_nft_ix(&f.acc, "Test NFT", "https://example.com/nft");
     send(&mut f.svm, &[&f.acc.payer, &f.acc.nft], ix).expect("mint should succeed");
-    let ix = init_config_ix(&f.acc, POINTS_PER_DAY, FREEZE_DAYS);
-    send(&mut f.svm, &[&f.acc.payer], ix).expect("init should succeed");
     f
 }
 

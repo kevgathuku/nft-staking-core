@@ -1,5 +1,7 @@
-use crate::constants::UPDATE_AUTHORITY_SEED;
+use crate::constants::{CONFIG_SEED, REWARDS_SEED, UPDATE_AUTHORITY_SEED};
+use crate::state::Config;
 use anchor_lang::prelude::*;
+use anchor_spl::token_interface::{Mint, TokenInterface};
 use mpl_core::{instructions::CreateCollectionV2CpiBuilder, ID as MPL_CORE_ID};
 
 #[derive(Accounts)]
@@ -14,7 +16,26 @@ pub struct CreateCollection<'info> {
         bump
     )]
     pub update_authority: UncheckedAccount<'info>,
+    // Initialized here so no one else can ever configure this collection.
+    #[account(
+        init,
+        payer = payer,
+        space = 8 + Config::INIT_SPACE,
+        seeds = [CONFIG_SEED, collection.key().as_ref()],
+        bump
+    )]
+    pub config: Account<'info, Config>,
+    #[account(
+        init,
+        payer = payer,
+        mint::decimals = 6,
+        mint::authority = config,
+        seeds = [REWARDS_SEED, config.key().as_ref()],
+        bump
+    )]
+    pub rewards_mint: InterfaceAccount<'info, Mint>,
     pub system_program: Program<'info, System>,
+    pub token_program: Interface<'info, TokenInterface>,
     /// CHECK: This is the ID of the Metaplex Core program
     #[account(address = MPL_CORE_ID)]
     pub mpl_core_program: UncheckedAccount<'info>,
@@ -24,6 +45,8 @@ impl<'info> CreateCollection<'info> {
         &mut self,
         name: String,
         uri: String,
+        points_per_stake: u32,
+        freeze_period: u8,
         bumps: &CreateCollectionBumps,
     ) -> Result<()> {
         // Signer seeds for the update authority
@@ -44,6 +67,12 @@ impl<'info> CreateCollection<'info> {
             .uri(uri)
             .invoke_signed(&[signer_seeds])?;
 
+        self.config.set_inner(Config {
+            points_per_stake,
+            freeze_period,
+            rewards_bump: bumps.rewards_mint,
+            config_bump: bumps.config,
+        });
         Ok(())
     }
 }
