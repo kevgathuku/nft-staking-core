@@ -3,7 +3,7 @@
 use {
     anchor_lang::{
         prelude::Pubkey,
-        solana_program::{instruction::Instruction, system_program},
+        solana_program::{account_info::AccountInfo, instruction::Instruction, system_program},
         InstructionData, ToAccountMetas,
     },
     anchor_spl::{
@@ -11,10 +11,15 @@ use {
         token::ID as TOKEN_PROGRAM_ID,
     },
     litesvm::LiteSVM,
-    mpl_core::ID as MPL_CORE_ID,
+    mpl_core::{
+        accounts::BaseCollectionV1,
+        fetch_plugin,
+        types::{Attributes, PluginType},
+        ID as MPL_CORE_ID,
+    },
     nft_staking_core::{
         accounts as program_accounts,
-        constants::{CONFIG_SEED, REWARDS_SEED, UPDATE_AUTHORITY_SEED},
+        constants::{CONFIG_SEED, REWARDS_SEED, TOTAL_STAKED_KEY, UPDATE_AUTHORITY_SEED},
         instruction as program_ix, ID as PROGRAM_ID,
     },
     solana_clock::Clock,
@@ -133,6 +138,10 @@ pub fn create_collection_ix(
 }
 
 pub fn mint_nft_ix(acc: &Accounts, name: &str, uri: &str) -> Instruction {
+    mint_nft_ix_for(acc, &acc.nft, name, uri)
+}
+
+pub fn mint_nft_ix_for(acc: &Accounts, nft: &Keypair, name: &str, uri: &str) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::MintNft {
@@ -142,7 +151,7 @@ pub fn mint_nft_ix(acc: &Accounts, name: &str, uri: &str) -> Instruction {
         .data(),
         program_accounts::Mint {
             user: acc.payer.pubkey(),
-            nft: acc.nft.pubkey(),
+            nft: nft.pubkey(),
             collection: acc.collection.pubkey(),
             update_authority: acc.update_authority,
             system_program: system_program::ID,
@@ -153,6 +162,10 @@ pub fn mint_nft_ix(acc: &Accounts, name: &str, uri: &str) -> Instruction {
 }
 
 pub fn stake_ix(acc: &Accounts) -> Instruction {
+    stake_ix_for(acc, &acc.nft)
+}
+
+pub fn stake_ix_for(acc: &Accounts, nft: &Keypair) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::Stake {}.data(),
@@ -160,7 +173,7 @@ pub fn stake_ix(acc: &Accounts) -> Instruction {
             user: acc.payer.pubkey(),
             update_authority: acc.update_authority,
             config: acc.config,
-            nft: acc.nft.pubkey(),
+            nft: nft.pubkey(),
             collection: acc.collection.pubkey(),
             mpl_core_program: MPL_CORE_ID,
             system_program: system_program::ID,
@@ -191,6 +204,10 @@ pub fn claim_ix(acc: &Accounts) -> Instruction {
 }
 
 pub fn unstake_ix(acc: &Accounts) -> Instruction {
+    unstake_ix_for(acc, &acc.nft)
+}
+
+pub fn unstake_ix_for(acc: &Accounts, nft: &Keypair) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::Unstake {}.data(),
@@ -200,7 +217,7 @@ pub fn unstake_ix(acc: &Accounts) -> Instruction {
             config: acc.config,
             rewards_mint: acc.rewards_mint,
             user_rewards_ata: acc.user_rewards_ata,
-            nft: acc.nft.pubkey(),
+            nft: nft.pubkey(),
             collection: acc.collection.pubkey(),
             mpl_core_program: MPL_CORE_ID,
             system_program: system_program::ID,
@@ -212,6 +229,10 @@ pub fn unstake_ix(acc: &Accounts) -> Instruction {
 }
 
 pub fn burn_ix(acc: &Accounts) -> Instruction {
+    burn_ix_for(acc, &acc.nft)
+}
+
+pub fn burn_ix_for(acc: &Accounts, nft: &Keypair) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::BurnStakedNft {}.data(),
@@ -221,7 +242,7 @@ pub fn burn_ix(acc: &Accounts) -> Instruction {
             config: acc.config,
             rewards_mint: acc.rewards_mint,
             user_rewards_ata: acc.user_rewards_ata,
-            nft: acc.nft.pubkey(),
+            nft: nft.pubkey(),
             collection: acc.collection.pubkey(),
             mpl_core_program: MPL_CORE_ID,
             system_program: system_program::ID,
@@ -266,4 +287,30 @@ pub fn warp_days(svm: &mut LiteSVM, days: u64) {
 pub fn rewards_balance(svm: &LiteSVM, ata: &Pubkey) -> u64 {
     let acc = svm.get_account(ata).expect("rewards ata missing");
     u64::from_le_bytes(acc.data[64..72].try_into().unwrap())
+}
+
+// Read the collection's total_staked counter (None if never written).
+pub fn collection_staked_count(svm: &LiteSVM, collection: &Pubkey) -> Option<u64> {
+    let acc = svm.get_account(collection)?;
+    let mut lamports = acc.lamports;
+    let mut data = acc.data.clone();
+    let info = AccountInfo::new(
+        collection,
+        false,
+        false,
+        &mut lamports,
+        &mut data,
+        &acc.owner,
+        false,
+        acc.rent_epoch,
+    );
+    let (_, attributes, _) =
+        fetch_plugin::<BaseCollectionV1, Attributes>(&info, PluginType::Attributes).ok()?;
+    attributes
+        .attribute_list
+        .iter()
+        .find(|a| a.key == TOTAL_STAKED_KEY)?
+        .value
+        .parse()
+        .ok()
 }

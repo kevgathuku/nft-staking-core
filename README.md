@@ -27,8 +27,13 @@ When staking, the plugin is added (or updated if it already exists from a previo
 The **Attribute Plugin** is an **authority-managed plugin** that stores key-value pairs directly on the asset, on-chain. This allows programs to read and write traits without touching off-chain metadata.
 
 This program uses two attributes on each NFT:
+
 - `staked` — `"true"` when the NFT is currently staked, `"false"` otherwise
 - `staked_at` — the Unix timestamp when the NFT was staked (reset to `"0"` on unstake)
+
+And one attribute on the collection itself:
+
+- `total_staked` — the number of NFTs currently staked in the collection
 
 ---
 
@@ -67,6 +72,8 @@ Stakes an NFT from the collection.
 - Verifies the user is the owner of the NFT and that the NFT belongs to the collection
 - Adds (or updates) the Attribute Plugin with `staked = true` and `staked_at = <current timestamp>`
 - Adds the FreezeDelegate Plugin if this is the first time staking; otherwise updates the existing one
+- Adds the BurnDelegate Plugin if missing, delegating burns to the program
+- Increments the collection's `total_staked` counter (adding the Attribute Plugin on first stake)
 
 ### `claim_rewards`
 
@@ -87,6 +94,7 @@ Unstakes the NFT and mints rewards to the user.
 - Calculates the number of full days staked and mints `days * points_per_stake` reward tokens to the user's ATA
 - Resets the staking attributes (`staked = false`, `staked_at = 0`)
 - Thaws the asset (FreezeDelegate plugin stays on the asset with `false` state)
+- Decrements the collection's `total_staked` counter
 
 ### `burn_staked_nft`
 
@@ -96,6 +104,7 @@ Permanently burns a staked NFT for a flat one-time bonus (`30 × points_per_stak
 - Checks that the minimum freeze period has elapsed (same lock as unstake)
 - Mints the bonus to the user's ATA (no per-day accrual on top)
 - Thaws the asset, then burns it via the program's BurnDelegate (added at stake time)
+- Decrements the collection's `total_staked` counter
 
 ---
 
@@ -104,6 +113,7 @@ Permanently burns a staked NFT for a flat one-time bonus (`30 × points_per_stak
 ### Account constraints
 
 The `Stake` and `Unstake` contexts both verify:
+
 - The NFT's `owner` matches the signer
 - The NFT's `update_authority` is the collection
 - The collection's `update_authority` is the program's PDA
@@ -111,7 +121,7 @@ The `Stake` and `Unstake` contexts both verify:
 ### PDA structure
 
 | Account | Seeds |
-|---|---|
+| --- | --- |
 | Update Authority | `["update_authority", collection]` |
 | Config | `["config", collection]` |
 | Rewards Mint | `["rewards", config]` |
@@ -120,12 +130,13 @@ The `Stake` and `Unstake` contexts both verify:
 
 ## Running the tests
 
-Tests run on LiteSVM against the freshly built `.so` — rebuild after any `src/` change. 
+Tests run on LiteSVM against the freshly built `.so` — rebuild after any `src/` change.
 Instructions are built through shared helpers in `programs/nft-staking-core/tests/common/mod.rs`,
 straight from the program's Anchor types
 
 ```bash
-# build the program (also regenerates the IDL + TS types).
+# build the program
+# Pinned to Anchor 0.32 / Solana 2.x by mpl-core
 anchor build --tools-version v1.57 --arch v2
 # run all LiteSVM tests
 cargo test

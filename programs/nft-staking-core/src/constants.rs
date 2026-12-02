@@ -14,3 +14,6 @@ pub const STAKED_AT_KEY: &str = "staked_at";
 // Serialized values of the STAKED_KEY attribute.
 pub const STAKED: &str = "true";
 pub const UNSTAKED: &str = "false";
+
+// Counter tracking how many NFTs are currently staked in a collection.
+pub const TOTAL_STAKED_KEY: &str = "total_staked";
