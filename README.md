@@ -77,7 +77,7 @@ Stakes an NFT from the collection.
 
 ### `claim_rewards`
 
-Mints accumulated rewards to the user's ATA **without** unstaking.
+Mints accumulated rewards to the user's ATA **without** unstaking. There is no freeze lock on claiming — any full day staked pays out.
 
 - Validates the NFT is currently staked
 - Mints `full days since last claim * points_per_stake` reward tokens
@@ -141,6 +141,93 @@ anchor build --tools-version v1.57 --arch v2
 # run all LiteSVM tests
 cargo test
 ```
+
+## Tests
+
+### create_collection
+
+Create the collection: initializes the collection account, the `Config` PDA, and the rewards mint in one instruction.
+
+Verifies:
+
+- collection, config, and rewards mint accounts exist after creation.
+- config holds the creator's `points_per_stake` and `freeze_period` values.
+
+### mint_nft
+
+Mint an NFT into the collection with the program as update authority.
+
+Verifies:
+
+- the NFT account exists after minting.
+
+### stake
+
+Stake an NFT: sets `staked = true`, timestamps it, freezes it, and delegates burns to the program.
+
+Verifies:
+
+- the NFT account still exists (the program never takes custody).
+- Rejects staking an already-staked NFT (`AlreadyStaked`).
+
+### unstake
+
+Unstake an NFT: pays `days * points_per_stake` reward tokens and resets the staking attributes.
+
+Verifies:
+
+- 8 days staked pays exactly 80M reward tokens.
+- unstake, re-stake, unstake pays a second full period (160M total) and returns the counter to zero.
+- Rejects unstaking an NFT that was never staked (`NotStaked`).
+
+### unstake_freeze
+
+Enforce the minimum staking period before an exit.
+
+Verifies:
+
+- unstaking immediately after staking fails (`FreezePeriodNotElapsed`).
+- exactly the 7-day freeze period already unlocks unstaking (70M paid).
+- one day short of the freeze period still fails (`FreezePeriodNotElapsed`).
+
+### claim
+
+Claim rewards without unstaking: mints accrued tokens and resets the rewards clock, leaving the NFT staked and frozen.
+
+Verifies:
+
+- two claims with an 8-day gap pay 80M + 80M, then unstaking pays the third period (240M total).
+- claiming with nothing accrued fails (`NoRewardsToClaim`).
+- a single full day already pays out: claiming carries no freeze lock.
+- Rejects claiming an NFT that was never staked (`NotStaked`).
+
+### burn
+
+Burn a staked NFT for a flat one-time bonus, destroying the asset.
+
+Verifies:
+
+- burning pays exactly `30 x points_per_stake` (300M) and guts the asset data.
+- a burned NFT cannot be re-staked.
+- Rejects burning before the freeze period elapses (`FreezePeriodNotElapsed`).
+- Rejects burning an NFT that was never staked (`NotStaked`).
+
+### collection_stats
+
+Track the `total_staked` counter on the collection across NFTs and exits.
+
+Verifies:
+
+- staking two NFTs counts 1 → 2, unstaking them counts back to zero.
+- unstaking one and burning the other counts 2 → 1 → 0.
+
+### unauthorized
+
+Strangers must not be able to touch someone else's NFT.
+
+Verifies:
+
+- Rejects staking, unstaking, claiming, and burning as a non-owner (`InvalidOwner`).
 
 ## Dependencies
 

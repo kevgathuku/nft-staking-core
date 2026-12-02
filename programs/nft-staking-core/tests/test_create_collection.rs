@@ -26,4 +26,9 @@ fn test_create_collection() {
         f.svm.get_account(&f.acc.rewards_mint).is_some(),
         "rewards mint should exist"
     );
+    assert_eq!(
+        config_values(&f.svm, &f.acc.config),
+        Some((POINTS_PER_DAY, FREEZE_DAYS)),
+        "config should hold the creator's values"
+    );
 }

@@ -166,11 +166,16 @@ pub fn stake_ix(acc: &Accounts) -> Instruction {
 }
 
 pub fn stake_ix_for(acc: &Accounts, nft: &Keypair) -> Instruction {
+    stake_ix_as(acc, &acc.payer, nft)
+}
+
+// Stake as the passed-in user.
+pub fn stake_ix_as(acc: &Accounts, user: &Keypair, nft: &Keypair) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::Stake {}.data(),
         program_accounts::Stake {
-            user: acc.payer.pubkey(),
+            user: user.pubkey(),
             update_authority: acc.update_authority,
             config: acc.config,
             nft: nft.pubkey(),
@@ -183,15 +188,20 @@ pub fn stake_ix_for(acc: &Accounts, nft: &Keypair) -> Instruction {
 }
 
 pub fn claim_ix(acc: &Accounts) -> Instruction {
+    claim_ix_as(acc, &acc.payer)
+}
+
+// Claim as the passed-in user (ATA re-derived for them).
+pub fn claim_ix_as(acc: &Accounts, user: &Keypair) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::ClaimRewards {}.data(),
         program_accounts::ClaimRewards {
-            user: acc.payer.pubkey(),
+            user: user.pubkey(),
             update_authority: acc.update_authority,
             config: acc.config,
             rewards_mint: acc.rewards_mint,
-            user_rewards_ata: acc.user_rewards_ata,
+            user_rewards_ata: get_associated_token_address(&user.pubkey(), &acc.rewards_mint),
             nft: acc.nft.pubkey(),
             collection: acc.collection.pubkey(),
             mpl_core_program: MPL_CORE_ID,
@@ -208,15 +218,20 @@ pub fn unstake_ix(acc: &Accounts) -> Instruction {
 }
 
 pub fn unstake_ix_for(acc: &Accounts, nft: &Keypair) -> Instruction {
+    unstake_ix_as(acc, &acc.payer, nft)
+}
+
+// Unstake as the passed-in user (ATA re-derived for them).
+pub fn unstake_ix_as(acc: &Accounts, user: &Keypair, nft: &Keypair) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::Unstake {}.data(),
         program_accounts::Unstake {
-            user: acc.payer.pubkey(),
+            user: user.pubkey(),
             update_authority: acc.update_authority,
             config: acc.config,
             rewards_mint: acc.rewards_mint,
-            user_rewards_ata: acc.user_rewards_ata,
+            user_rewards_ata: get_associated_token_address(&user.pubkey(), &acc.rewards_mint),
             nft: nft.pubkey(),
             collection: acc.collection.pubkey(),
             mpl_core_program: MPL_CORE_ID,
@@ -233,15 +248,20 @@ pub fn burn_ix(acc: &Accounts) -> Instruction {
 }
 
 pub fn burn_ix_for(acc: &Accounts, nft: &Keypair) -> Instruction {
+    burn_ix_as(acc, &acc.payer, nft)
+}
+
+// Burn as the passed-in user (ATA re-derived for them).
+pub fn burn_ix_as(acc: &Accounts, user: &Keypair, nft: &Keypair) -> Instruction {
     Instruction::new_with_bytes(
         PROGRAM_ID,
         &program_ix::BurnStakedNft {}.data(),
         program_accounts::BurnStakedNft {
-            user: acc.payer.pubkey(),
+            user: user.pubkey(),
             update_authority: acc.update_authority,
             config: acc.config,
             rewards_mint: acc.rewards_mint,
-            user_rewards_ata: acc.user_rewards_ata,
+            user_rewards_ata: get_associated_token_address(&user.pubkey(), &acc.rewards_mint),
             nft: nft.pubkey(),
             collection: acc.collection.pubkey(),
             mpl_core_program: MPL_CORE_ID,
@@ -287,6 +307,17 @@ pub fn warp_days(svm: &mut LiteSVM, days: u64) {
 pub fn rewards_balance(svm: &LiteSVM, ata: &Pubkey) -> u64 {
     let acc = svm.get_account(ata).expect("rewards ata missing");
     u64::from_le_bytes(acc.data[64..72].try_into().unwrap())
+}
+
+// Raw Config layout: 8-byte discriminator, u32 points, u8 freeze, u8 x2 bumps.
+pub fn config_values(svm: &LiteSVM, config: &Pubkey) -> Option<(u32, u8)> {
+    let acc = svm.get_account(config)?;
+    let data = &acc.data;
+    if data.len() < 13 {
+        return None;
+    }
+    let points = u32::from_le_bytes(data[8..12].try_into().ok()?);
+    Some((points, data[12]))
 }
 
 // Read the collection's total_staked counter (None if never written).
