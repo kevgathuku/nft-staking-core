@@ -26,6 +26,7 @@ anchor-spl = "0.32.3"
 mpl-core = { version = "0.11.1", features = ["anchor"] }
 
 [dev-dependencies]
+five8_core = { version = "0.1", features = ["std"] }
 litesvm = "0.16.0"
 solana-clock = "3"
 solana-instruction = "3"

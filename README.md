@@ -70,6 +70,16 @@ Stakes an NFT from the collection.
 - Adds (or updates) the Attribute Plugin with `staked = true` and `staked_at = <current timestamp>`
 - Adds the FreezeDelegate Plugin if this is the first time staking; otherwise updates the existing one
 
+### `claim_rewards`
+
+Mints accumulated rewards to the user's ATA **without** unstaking.
+
+- Validates the NFT is currently staked
+- Mints `full days since last claim * points_per_stake` reward tokens
+- Resets the rewards clock (`staked_at = now`, `staked` stays `"true"`)
+- Leaves the FreezeDelegate plugin untouched (asset stays frozen)
+- Fails with `NoRewardsToClaim` if less than a full day has accrued
+
 ### `unstake`
 
 Unstakes the NFT and mints rewards to the user.

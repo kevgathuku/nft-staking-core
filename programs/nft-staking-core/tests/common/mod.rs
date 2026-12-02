@@ -44,6 +44,7 @@ const DISC_CREATE_COLLECTION: [u8; 8] = [156, 251, 92, 54, 233, 2, 16, 82];
 const DISC_MINT_NFT: [u8; 8] = [211, 57, 6, 167, 15, 219, 35, 251];
 const DISC_INIT_CONFIG: [u8; 8] = [208, 127, 21, 1, 194, 190, 196, 70];
 const DISC_STAKE: [u8; 8] = [206, 176, 202, 18, 200, 209, 179, 108];
+const DISC_CLAIM: [u8; 8] = [4, 144, 132, 71, 116, 23, 151, 80];
 const DISC_UNSTAKE: [u8; 8] = [90, 95, 107, 42, 205, 124, 50, 225];
 
 fn borsh_str(out: &mut Vec<u8>, s: &str) {
@@ -200,6 +201,26 @@ pub fn stake_ix(acc: &Accounts) -> Instruction {
             AccountMeta::new(acc.collection.pubkey(), false),
             AccountMeta::new_readonly(mpl_core_id(), false),
             AccountMeta::new_readonly(system_program_id(), false),
+        ],
+    )
+}
+
+pub fn claim_ix(acc: &Accounts) -> Instruction {
+    Instruction::new_with_bytes(
+        program_id(),
+        &DISC_CLAIM,
+        vec![
+            AccountMeta::new(acc.payer.pubkey(), true),
+            AccountMeta::new_readonly(acc.update_authority, false),
+            AccountMeta::new_readonly(acc.config, false),
+            AccountMeta::new(acc.rewards_mint, false),
+            AccountMeta::new(acc.user_rewards_ata, false),
+            AccountMeta::new(acc.nft.pubkey(), false),
+            AccountMeta::new(acc.collection.pubkey(), false),
+            AccountMeta::new_readonly(mpl_core_id(), false),
+            AccountMeta::new_readonly(system_program_id(), false),
+            AccountMeta::new_readonly(token_program_id(), false),
+            AccountMeta::new_readonly(ata_program_id(), false),
         ],
     )
 }

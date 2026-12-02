@@ -14,6 +14,8 @@ pub enum StakingError {
     InvalidTimestamp,
     #[msg("NFT freeze period not elapsed")]
     FreezePeriodNotElapsed,
+    #[msg("No claimable rewards yet")]
+    NoRewardsToClaim,
     #[msg("Overflow")]
     Overflow,
 }
