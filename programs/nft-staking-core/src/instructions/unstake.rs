@@ -1,4 +1,6 @@
-use crate::constants::{CONFIG_SEED, REWARDS_SEED, UPDATE_AUTHORITY_SEED};
+use crate::constants::{
+    CONFIG_SEED, REWARDS_SEED, STAKED, STAKED_AT_KEY, STAKED_KEY, UNSTAKED, UPDATE_AUTHORITY_SEED,
+};
 use crate::errors::StakingError;
 use crate::state::Config;
 use anchor_lang::prelude::*;
@@ -106,17 +108,17 @@ impl<'info> Unstake<'info> {
 
         for attribute in &fetched_attribute_list.attribute_list {
             match attribute.key.as_str() {
-                "staked" => {
+                STAKED_KEY => {
                     staked_value = Some(&attribute.value);
                     attribute_list.push(Attribute {
-                        key: "staked".to_string(),
-                        value: "false".to_string(),
+                        key: STAKED_KEY.to_string(),
+                        value: UNSTAKED.to_string(),
                     });
                 }
-                "staked_at" => {
+                STAKED_AT_KEY => {
                     staked_at_value = Some(&attribute.value);
                     attribute_list.push(Attribute {
-                        key: "staked_at".to_string(),
+                        key: STAKED_AT_KEY.to_string(),
                         value: "0".to_string(),
                     });
                 }
@@ -126,7 +128,7 @@ impl<'info> Unstake<'info> {
             }
         }
 
-        require!(staked_value == Some("true"), StakingError::NotStaked);
+        require!(staked_value == Some(STAKED), StakingError::NotStaked);
 
         let staked_at_timestamp = staked_at_value
             .ok_or(StakingError::InvalidTimestamp)?

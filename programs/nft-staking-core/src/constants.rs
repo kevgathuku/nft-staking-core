@@ -6,3 +6,11 @@ pub const UPDATE_AUTHORITY_SEED: &[u8] = b"update_authority";
 pub const CONFIG_SEED: &[u8] = b"config";
 // PDA holding the rewards mint for a config.
 pub const REWARDS_SEED: &[u8] = b"rewards";
+
+// Attribute keys recording stake state on the NFT.
+pub const STAKED_KEY: &str = "staked";
+pub const STAKED_AT_KEY: &str = "staked_at";
+
+// Serialized values of the STAKED_KEY attribute.
+pub const STAKED: &str = "true";
+pub const UNSTAKED: &str = "false";

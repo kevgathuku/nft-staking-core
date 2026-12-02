@@ -1,4 +1,6 @@
-use crate::constants::{CONFIG_SEED, UPDATE_AUTHORITY_SEED};
+use crate::constants::{
+    CONFIG_SEED, STAKED, STAKED_AT_KEY, STAKED_KEY, UNSTAKED, UPDATE_AUTHORITY_SEED,
+};
 use crate::errors::StakingError;
 use crate::state::Config;
 use anchor_lang::prelude::*;
@@ -84,11 +86,11 @@ impl<'info> Stake<'info> {
                     .plugin(Plugin::Attributes(Attributes {
                         attribute_list: vec![
                             Attribute {
-                                key: "staked".to_string(),
-                                value: "true".to_string(),
+                                key: STAKED_KEY.to_string(),
+                                value: STAKED.to_string(),
                             },
                             Attribute {
-                                key: "staked_at".to_string(),
+                                key: STAKED_AT_KEY.to_string(),
                                 value: current_time.to_string(),
                             },
                         ],
@@ -102,16 +104,16 @@ impl<'info> Stake<'info> {
                 let mut staked = false;
                 let mut staked_at = false;
                 for attribute in fetched_attribute_list.attribute_list {
-                    if attribute.key == "staked" {
-                        require!(attribute.value == "false", StakingError::AlreadyStaked);
+                    if attribute.key == STAKED_KEY {
+                        require!(attribute.value == UNSTAKED, StakingError::AlreadyStaked);
                         attribute_list.push(Attribute {
-                            key: "staked".to_string(),
-                            value: "true".to_string(),
+                            key: STAKED_KEY.to_string(),
+                            value: STAKED.to_string(),
                         });
                         staked = true;
-                    } else if attribute.key == "staked_at" {
+                    } else if attribute.key == STAKED_AT_KEY {
                         attribute_list.push(Attribute {
-                            key: "staked_at".to_string(),
+                            key: STAKED_AT_KEY.to_string(),
                             value: current_time.to_string(),
                         });
                         staked_at = true;
@@ -122,13 +124,13 @@ impl<'info> Stake<'info> {
                 // Add the 'staked' and 'staked_at' attributes if they don't exist
                 if !staked {
                     attribute_list.push(Attribute {
-                        key: "staked".to_string(),
-                        value: "true".to_string(),
+                        key: STAKED_KEY.to_string(),
+                        value: STAKED.to_string(),
                     });
                 }
                 if !staked_at {
                     attribute_list.push(Attribute {
-                        key: "staked_at".to_string(),
+                        key: STAKED_AT_KEY.to_string(),
                         value: current_time.to_string(),
                     });
                 }

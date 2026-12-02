@@ -12,7 +12,9 @@ use mpl_core::{
 };
 
 use crate::{
-    constants::{CONFIG_SEED, REWARDS_SEED, UPDATE_AUTHORITY_SEED},
+    constants::{
+        CONFIG_SEED, REWARDS_SEED, STAKED, STAKED_AT_KEY, STAKED_KEY, UPDATE_AUTHORITY_SEED,
+    },
     errors::StakingError,
     state::Config,
 };
@@ -109,15 +111,15 @@ impl<'info> ClaimRewards<'info> {
 
         for attribute in &fetched_attribute_list.attribute_list {
             match attribute.key.as_str() {
-                "staked" => {
+                STAKED_KEY => {
                     staked_value = Some(&attribute.value);
                     attribute_list.push(attribute.clone());
                 }
-                "staked_at" => {
+                STAKED_AT_KEY => {
                     staked_at_value = Some(&attribute.value);
                     // Reset the rewards clock to now; the NFT stays staked.
                     attribute_list.push(Attribute {
-                        key: "staked_at".to_string(),
+                        key: STAKED_AT_KEY.to_string(),
                         value: current_timestamp.to_string(),
                     });
                 }
@@ -127,7 +129,7 @@ impl<'info> ClaimRewards<'info> {
             }
         }
 
-        require!(staked_value == Some("true"), StakingError::NotStaked);
+        require!(staked_value == Some(STAKED), StakingError::NotStaked);
 
         let staked_at_timestamp = staked_at_value
             .ok_or(StakingError::InvalidTimestamp)?
@@ -150,7 +152,7 @@ impl<'info> ClaimRewards<'info> {
             .checked_mul(self.config.points_per_stake as u64)
             .ok_or(StakingError::Overflow)?;
 
-        // Persist the reset rewards clock; `staked` stays "true", freeze untouched.
+        // Persist the reset rewards clock; `staked` stays STAKED, freeze untouched.
         UpdatePluginV1CpiBuilder::new(&self.mpl_core_program.to_account_info())
             .asset(&self.nft.to_account_info())
             .collection(Some(&self.collection.to_account_info()))

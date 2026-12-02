@@ -1,4 +1,6 @@
-use crate::constants::{CONFIG_SEED, REWARDS_SEED, UPDATE_AUTHORITY_SEED};
+use crate::constants::{
+    CONFIG_SEED, REWARDS_SEED, STAKED, STAKED_AT_KEY, STAKED_KEY, UPDATE_AUTHORITY_SEED,
+};
 use crate::errors::StakingError;
 use crate::state::Config;
 use anchor_lang::prelude::*;
@@ -16,8 +18,7 @@ use mpl_core::{
 
 // Constant for time calculations
 const SECONDS_PER_DAY: i64 = 86400;
-// Flat bonus, in days' worth of points — sized so burning beats unstaking.
-// NOTE: mirrored in tests/common/mod.rs.
+// Flat bonus, in days' worth of points
 const BURN_BONUS_MULTIPLIER: u64 = 30;
 
 #[derive(Accounts)]
@@ -104,13 +105,13 @@ impl<'info> BurnStakedNft<'info> {
         let mut staked_at_value: Option<&str> = None;
         for attribute in &fetched_attribute_list.attribute_list {
             match attribute.key.as_str() {
-                "staked" => staked_value = Some(&attribute.value),
-                "staked_at" => staked_at_value = Some(&attribute.value),
+                STAKED_KEY => staked_value = Some(&attribute.value),
+                STAKED_AT_KEY => staked_at_value = Some(&attribute.value),
                 _ => {}
             }
         }
 
-        require!(staked_value == Some("true"), StakingError::NotStaked);
+        require!(staked_value == Some(STAKED), StakingError::NotStaked);
 
         let staked_at_timestamp = staked_at_value
             .ok_or(StakingError::InvalidTimestamp)?
