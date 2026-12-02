@@ -1,5 +1,7 @@
 # NFT Staking Core
 
+[![CI](https://github.com/kevgathuku/nft-staking-core/actions/workflows/ci.yml/badge.svg)](https://github.com/kevgathuku/nft-staking-core/actions/workflows/ci.yml)
+
 This program implements an NFT staking contract built with Anchor, leveraging the Metaplex Core plugins `Attribute` and `FreezeDelegate`. This example showcases how to manage staking data directly on the asset, without storing it in PDAs.
 
 ---

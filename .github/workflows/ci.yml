@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+env:
+  ANCHOR_VERSION: "0.32.3"
+  SOLANA_VERSION: "2.3.0"
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@v1
+        with:
+          toolchain: "1.98.1" # must match rust-toolchain.toml
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install Solana CLI
+        # Pinned to the Agave 2.x line this repo builds against (matches
+        # local dev). The platform tools used for the actual SBF build are
+        # downloaded on demand by `anchor build --tools-version` below.
+        run: |
+          curl -sSfL "https://github.com/anza-xyz/agave/releases/download/v${SOLANA_VERSION}/solana-release-x86_64-unknown-linux-gnu.tar.bz2" -o /tmp/solana-release.tar.bz2
+          mkdir -p "$HOME/solana-release"
+          tar -xjf /tmp/solana-release.tar.bz2 -C "$HOME/solana-release" --strip-components=1
+          echo "$HOME/solana-release/bin" >> "$GITHUB_PATH"
+
+      - name: Install Anchor CLI
+        # Second toolchain: install anchor-cli with stable regardless of the
+        # pinned toolchain, mirroring the reference setup.
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo +stable install --locked anchor-cli --version "$ANCHOR_VERSION"
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Build program
+        # NOTE: plain `anchor build` fails — its default tools (cargo 1.84)
+        # can't parse edition2024 deps, so pin tools v1.57+; arch v2 because
+        # surfnet rejects v3 bytecode.
+        run: anchor build --tools-version v1.57 --arch v2
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace
