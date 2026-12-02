@@ -1,3 +1,4 @@
+use crate::constants::{CONFIG_SEED, UPDATE_AUTHORITY_SEED};
 use crate::errors::StakingError;
 use crate::state::Config;
 use anchor_lang::prelude::*;
@@ -6,7 +7,8 @@ use mpl_core::{
     fetch_plugin,
     instructions::{AddPluginV1CpiBuilder, UpdatePluginV1CpiBuilder},
     types::{
-        Attribute, Attributes, FreezeDelegate, Plugin, PluginAuthority, PluginType, UpdateAuthority,
+        Attribute, Attributes, BurnDelegate, FreezeDelegate, Plugin, PluginAuthority, PluginType,
+        UpdateAuthority,
     },
     ID as MPL_CORE_ID,
 };
@@ -17,12 +19,12 @@ pub struct Stake<'info> {
     pub user: Signer<'info>,
     /// CHECK: PDA Update authority
     #[account(
-        seeds = [b"update_authority", collection.key().as_ref()],
+        seeds = [UPDATE_AUTHORITY_SEED, collection.key().as_ref()],
         bump
     )]
     pub update_authority: UncheckedAccount<'info>,
     #[account(
-        seeds = [b"config", collection.key().as_ref()],
+        seeds = [CONFIG_SEED, collection.key().as_ref()],
         bump = config.config_bump
     )]
     pub config: Account<'info, Config>,
@@ -58,7 +60,7 @@ impl<'info> Stake<'info> {
         // Signer seeds for the update authority
         let collection_key = self.collection.key();
         let signer_seeds = &[
-            b"update_authority",
+            UPDATE_AUTHORITY_SEED,
             collection_key.as_ref(),
             &[bumps.update_authority],
         ];
@@ -168,6 +170,29 @@ impl<'info> Stake<'info> {
                     .system_program(&self.system_program.to_account_info())
                     .plugin(Plugin::FreezeDelegate(FreezeDelegate { frozen: true }))
                     .invoke_signed(&[signer_seeds])?;
+            }
+        }
+
+        // Delegate burning to the program (check if BurnDelegate already exists from a previous stake)
+        match fetch_plugin::<BaseAssetV1, BurnDelegate>(
+            &self.nft.to_account_info(),
+            PluginType::BurnDelegate,
+        ) {
+            Err(_) => {
+                // First time staking — add BurnDelegate plugin so the program
+                // can burn the NFT later via `burn_staked_nft`
+                AddPluginV1CpiBuilder::new(&self.mpl_core_program.to_account_info())
+                    .asset(&self.nft.to_account_info())
+                    .collection(Some(&self.collection.to_account_info()))
+                    .payer(&self.user.to_account_info())
+                    .authority(Some(&self.user.to_account_info()))
+                    .system_program(&self.system_program.to_account_info())
+                    .plugin(Plugin::BurnDelegate(BurnDelegate {}))
+                    .init_authority(PluginAuthority::UpdateAuthority)
+                    .invoke()?;
+            }
+            Ok(_) => {
+                // Re-staking — BurnDelegate already exists, nothing to update
             }
         }
 

@@ -1,3 +1,4 @@
+use crate::constants::{CONFIG_SEED, REWARDS_SEED, UPDATE_AUTHORITY_SEED};
 use crate::errors::StakingError;
 use crate::state::Config;
 use anchor_lang::prelude::*;
@@ -12,7 +13,7 @@ pub struct InitConfig<'info> {
     pub collection: UncheckedAccount<'info>,
     /// CHECK: PDA Update authority
     #[account(
-        seeds = [b"update_authority", collection.key().as_ref()],
+        seeds = [UPDATE_AUTHORITY_SEED, collection.key().as_ref()],
         bump
     )]
     pub update_authority: UncheckedAccount<'info>,
@@ -20,7 +21,7 @@ pub struct InitConfig<'info> {
         init,
         payer = admin,
         space = 8 + Config::INIT_SPACE,
-        seeds = [b"config", collection.key().as_ref()], 
+        seeds = [CONFIG_SEED, collection.key().as_ref()],
         bump
     )]
     pub config: Account<'info, Config>,
@@ -29,7 +30,7 @@ pub struct InitConfig<'info> {
         payer = admin,
         mint::decimals = 6,
         mint::authority = config,
-        seeds = [b"rewards", config.key().as_ref()],
+        seeds = [REWARDS_SEED, config.key().as_ref()],
         bump
     )]
     pub rewards_mint: InterfaceAccount<'info, Mint>,

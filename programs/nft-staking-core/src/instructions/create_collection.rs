@@ -1,3 +1,4 @@
+use crate::constants::UPDATE_AUTHORITY_SEED;
 use anchor_lang::prelude::*;
 use mpl_core::{instructions::CreateCollectionV2CpiBuilder, ID as MPL_CORE_ID};
 
@@ -9,7 +10,7 @@ pub struct CreateCollection<'info> {
     pub collection: Signer<'info>,
     /// CHECK: PDA Update authority
     #[account(
-        seeds = [b"update_authority", collection.key().as_ref()],
+        seeds = [UPDATE_AUTHORITY_SEED, collection.key().as_ref()],
         bump
     )]
     pub update_authority: UncheckedAccount<'info>,
@@ -28,7 +29,7 @@ impl<'info> CreateCollection<'info> {
         // Signer seeds for the update authority
         let collection_key = self.collection.key();
         let signer_seeds = &[
-            b"update_authority",
+            UPDATE_AUTHORITY_SEED,
             collection_key.as_ref(),
             &[bumps.update_authority],
         ];

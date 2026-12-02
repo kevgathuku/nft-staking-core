@@ -92,6 +92,15 @@ Unstakes the NFT and mints rewards to the user.
 - Resets the staking attributes (`staked = false`, `staked_at = 0`)
 - Thaws the asset (FreezeDelegate plugin stays on the asset with `false` state)
 
+### `burn_staked_nft`
+
+Permanently burns a staked NFT for a flat one-time bonus (`30 × points_per_stake`).
+
+- Validates the NFT is currently staked
+- Checks that the minimum freeze period has elapsed (same lock as unstake)
+- Mints the bonus to the user's ATA (no per-day accrual on top)
+- Thaws the asset, then burns it via the program's BurnDelegate (added at stake time)
+
 ---
 
 ## Architecture walkthrough

@@ -12,7 +12,11 @@ use {
     },
     litesvm::LiteSVM,
     mpl_core::ID as MPL_CORE_ID,
-    nft_staking_core::{accounts as program_accounts, instruction as program_ix, ID as PROGRAM_ID},
+    nft_staking_core::{
+        accounts as program_accounts,
+        constants::{CONFIG_SEED, REWARDS_SEED, UPDATE_AUTHORITY_SEED},
+        instruction as program_ix, ID as PROGRAM_ID,
+    },
     solana_clock::Clock,
     solana_keypair::Keypair,
     solana_message::{Message, VersionedMessage},
@@ -25,6 +29,8 @@ pub const LAMPORTS_PER_SOL: u64 = 1_000_000_000;
 pub const POINTS_PER_DAY: u32 = 10_000_000;
 pub const FREEZE_DAYS: u8 = 7;
 pub const WARP_DAYS: u64 = 8;
+// Must match BURN_BONUS_MULTIPLIER in src/instructions/burn.rs.
+pub const BURN_BONUS_MULTIPLIER: u64 = 30;
 
 pub struct Accounts {
     pub payer: Keypair,
@@ -46,13 +52,13 @@ pub fn setup() -> Fixture {
     let collection = Keypair::new();
     let nft = Keypair::new();
     let (update_authority, _) = Pubkey::find_program_address(
-        &[b"update_authority", collection.pubkey().as_ref()],
+        &[UPDATE_AUTHORITY_SEED, collection.pubkey().as_ref()],
         &PROGRAM_ID,
     );
     let (config, _) =
-        Pubkey::find_program_address(&[b"config", collection.pubkey().as_ref()], &PROGRAM_ID);
+        Pubkey::find_program_address(&[CONFIG_SEED, collection.pubkey().as_ref()], &PROGRAM_ID);
     let (rewards_mint, _) =
-        Pubkey::find_program_address(&[b"rewards", config.as_ref()], &PROGRAM_ID);
+        Pubkey::find_program_address(&[REWARDS_SEED, config.as_ref()], &PROGRAM_ID);
     let user_rewards_ata = get_associated_token_address(&payer.pubkey(), &rewards_mint);
 
     let mut svm = LiteSVM::new();
@@ -64,11 +70,8 @@ pub fn setup() -> Fixture {
         )),
     )
     .expect("add program");
-    svm.add_program(
-        MPL_CORE_ID,
-        include_bytes!("../fixtures/mpl_core.so"),
-    )
-    .expect("add mpl-core");
+    svm.add_program(MPL_CORE_ID, include_bytes!("../fixtures/mpl_core.so"))
+        .expect("add mpl-core");
     svm.airdrop(&payer.pubkey(), 10 * LAMPORTS_PER_SOL).unwrap();
 
     Fixture {
@@ -202,6 +205,27 @@ pub fn unstake_ix(acc: &Accounts) -> Instruction {
         PROGRAM_ID,
         &program_ix::Unstake {}.data(),
         program_accounts::Unstake {
+            user: acc.payer.pubkey(),
+            update_authority: acc.update_authority,
+            config: acc.config,
+            rewards_mint: acc.rewards_mint,
+            user_rewards_ata: acc.user_rewards_ata,
+            nft: acc.nft.pubkey(),
+            collection: acc.collection.pubkey(),
+            mpl_core_program: MPL_CORE_ID,
+            system_program: system_program::ID,
+            token_program: TOKEN_PROGRAM_ID,
+            associated_token_program: ATA_PROGRAM_ID,
+        }
+        .to_account_metas(None),
+    )
+}
+
+pub fn burn_ix(acc: &Accounts) -> Instruction {
+    Instruction::new_with_bytes(
+        PROGRAM_ID,
+        &program_ix::BurnStakedNft {}.data(),
+        program_accounts::BurnStakedNft {
             user: acc.payer.pubkey(),
             update_authority: acc.update_authority,
             config: acc.config,

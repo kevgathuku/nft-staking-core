@@ -1,3 +1,4 @@
+use crate::constants::{CONFIG_SEED, REWARDS_SEED, UPDATE_AUTHORITY_SEED};
 use crate::errors::StakingError;
 use crate::state::Config;
 use anchor_lang::prelude::*;
@@ -22,18 +23,18 @@ pub struct Unstake<'info> {
     pub user: Signer<'info>,
     /// CHECK: PDA Update authority
     #[account(
-        seeds = [b"update_authority", collection.key().as_ref()],
+        seeds = [UPDATE_AUTHORITY_SEED, collection.key().as_ref()],
         bump
     )]
     pub update_authority: UncheckedAccount<'info>,
     #[account(
-        seeds = [b"config", collection.key().as_ref()],
+        seeds = [CONFIG_SEED, collection.key().as_ref()],
         bump = config.config_bump
     )]
     pub config: Account<'info, Config>,
     #[account(
         mut,
-        seeds = [b"rewards", config.key().as_ref()],
+        seeds = [REWARDS_SEED, config.key().as_ref()],
         bump = config.rewards_bump
     )]
     pub rewards_mint: InterfaceAccount<'info, Mint>,
@@ -78,7 +79,7 @@ impl<'info> Unstake<'info> {
         // Signer seeds for the update authority
         let collection_key = self.collection.key();
         let signer_seeds = &[
-            b"update_authority",
+            UPDATE_AUTHORITY_SEED,
             collection_key.as_ref(),
             &[bumps.update_authority],
         ];
@@ -174,7 +175,7 @@ impl<'info> Unstake<'info> {
 
         // Prepare signer seeds for config PDA
         let config_seeds = &[
-            b"config",
+            CONFIG_SEED,
             collection_key.as_ref(),
             &[self.config.config_bump],
         ];
