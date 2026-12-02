@@ -1,9 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::{
     associated_token::AssociatedToken,
-    token_interface::{
-        mint_to_checked, Mint, MintToChecked, TokenAccount, TokenInterface,
-    },
+    token_interface::{mint_to_checked, Mint, MintToChecked, TokenAccount, TokenInterface},
 };
 use mpl_core::{
     accounts::{BaseAssetV1, BaseCollectionV1},
@@ -69,12 +67,10 @@ impl<'info> ClaimRewards<'info> {
             StakingError::InvalidOwner
         );
         require!(
-            base_asset.update_authority
-                == UpdateAuthority::Collection(self.collection.key()),
+            base_asset.update_authority == UpdateAuthority::Collection(self.collection.key()),
             StakingError::InvalidAuthority
         );
-        let base_collection =
-            BaseCollectionV1::try_from(&self.collection.to_account_info())?;
+        let base_collection = BaseCollectionV1::try_from(&self.collection.to_account_info())?;
         require!(
             base_collection.update_authority == self.update_authority.key(),
             StakingError::InvalidAuthority
@@ -143,10 +139,7 @@ impl<'info> ClaimRewards<'info> {
             .checked_div(SECONDS_PER_DAY)
             .ok_or(StakingError::InvalidTimestamp)?;
 
-        require!(
-            staked_time_days > 0,
-            StakingError::NoRewardsToClaim
-        );
+        require!(staked_time_days > 0, StakingError::NoRewardsToClaim);
 
         // Calculate rewards to the user
         let amount = (staked_time_days as u64)

@@ -119,8 +119,8 @@ Tests run against Surfnet (the suite uses the `surfnet_timeTravel` RPC to warp p
 # 1. start surfnet (its own terminal)
 surfpool start -n mainnet   # forks mainnet so the real MPL Core program exists
 
-# 2. build (must be --arch v2: anchor defaults to v3, which this Surfpool runtime rejects)
-anchor build --arch v2
+# 2. build the program (also regenerates the IDL + TS types)
+anchor build --tools-version v1.57 --arch v2
 
 # 3. deploy
 anchor deploy
