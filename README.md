@@ -113,21 +113,15 @@ The `Stake` and `Unstake` contexts both verify:
 
 ## Running the tests
 
-Tests run against Surfnet (the suite uses the `surfnet_timeTravel` RPC to warp past the freeze period — stock `solana-test-validator` doesn't have it). Order matters: validator → build → deploy → tests (the ledger is ephemeral, so redeploy after every validator restart).
+Tests run on LiteSVM against the freshly built `.so` — rebuild after any `src/` change. 
+Instructions are built through shared helpers in `programs/nft-staking-core/tests/common/mod.rs`,
+straight from the program's Anchor types
 
 ```bash
-# 1. start surfnet (its own terminal)
-surfpool start -n mainnet   # forks mainnet so the real MPL Core program exists
-
-# 2. build the program (also regenerates the IDL + TS types)
+# build the program (also regenerates the IDL + TS types).
 anchor build --tools-version v1.57 --arch v2
-
-# 3. deploy
-anchor deploy
-
-# 4. run the suite (env required — direct mocha has no anchor-test provider)
-ANCHOR_PROVIDER_URL=http://127.0.0.1:8899 ANCHOR_WALLET=~/.config/solana/id.json \
-  yarn run ts-mocha -p ./tsconfig.json -t 1000000 "tests/**/*.ts"
+# run all LiteSVM tests
+cargo test
 ```
 
 ## Dependencies

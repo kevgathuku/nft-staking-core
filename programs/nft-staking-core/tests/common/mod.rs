@@ -66,7 +66,7 @@ pub fn setup() -> Fixture {
     .expect("add program");
     svm.add_program(
         MPL_CORE_ID,
-        include_bytes!("../../../../tests/fixtures/mpl_core.so"),
+        include_bytes!("../fixtures/mpl_core.so"),
     )
     .expect("add mpl-core");
     svm.airdrop(&payer.pubkey(), 10 * LAMPORTS_PER_SOL).unwrap();
